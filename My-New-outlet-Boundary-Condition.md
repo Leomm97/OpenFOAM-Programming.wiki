@@ -20,4 +20,9 @@ cp -r $FOAM_SRC/finiteVolume/fields/fvPatchFields/derived/variableHeightFlowRate
 mkdir alphaMixedVelocity/Make
 cd alphaMixedVelocity;
 ```
+Other code
 
+```markdown
+<pre style="color: red;">
+sudo apt-get install git
+</pre>
