@@ -22,7 +22,4 @@ cd alphaMixedVelocity;
 ```
 Other code
 
-```markdown
-<pre style="color: red;">
-sudo apt-get install git
-</pre>
+<span style="color: red;">sudo apt-get install git</span>
