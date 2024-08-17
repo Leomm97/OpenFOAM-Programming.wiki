@@ -8,18 +8,44 @@ ls $FOAM_SRC/finiteVolume/fields/fvPatchFields/basic
 With 'grep' we will explore them in OpenFOAM source code
 ```bash
 grep -rl “fixedValue" $FOAM_SRC/finiteVolume/fields/fvPatchFields/derived
-<u>Underline this text</u>
-
 ```
 # Copying an existing boundary condition to a alphaMixedVelocity
-<u>Underline this text</u>
 
+First we have to copy an existing BC
 
 ```bash
 cp -r $FOAM_SRC/finiteVolume/fields/fvPatchFields/derived/variableHeightFlowRateInletVelocity alphaMixedVelocity
 mkdir alphaMixedVelocity/Make
-cd alphaMixedVelocity;
+cd alphaMixedVelocity
+mkdir Make
+touch Make/files; touch Make/options
 ```
-Other code
+Then we have to prepare 'files' and 'options'
 
-<span style="color: red;">sudo apt-get install git</span>
+In 'files' we have to write:
+```bash
+alphaMixedVelocityFvPatchVectorField.C
+LIB = $(FOAM_USER_LIBBIN)/libalphaMixedVelocity
+```
+
+In 'options'
+```bash
+EXE_INC = \
+    -I$(LIB_SRC)/fileFormats/lnInclude \
+    -I$(LIB_SRC)/surfMesh/lnInclude \
+    -I$(LIB_SRC)/finiteVolume/lnInclude \
+    -I$(LIB_SRC)/meshTools/lnInclude
+LIB_LIBS = \
+    -lOpenFOAM \
+    -lfileFormats \
+    -lsurfMesh \
+    -lfiniteVolume \
+   -lmeshTools
+```
+Then we have to replace all the old names with the news
+```bash
+rename 's/variableHeightFlowRateInlet/alphaMixed/' *
+sed -i 's/variableHeightFlowRateInlet/alphaMixed/g‘ alphaMixedVelocityFvPatchVectorField.*
+sed -i 's/fixedValue/mixed/g‘ alphaMixedVelocityFvPatchVectorField.*
+```
+
