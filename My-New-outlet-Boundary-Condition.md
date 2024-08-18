@@ -79,8 +79,8 @@ We can hide the part of the function with /* */
 wmake
 ```
 
-##Testing our boundary condition
-We are going to test our new BC with the waterChannel tutorial. First we have to copy the tutorial and locate us inside.
+## Testing our boundary condition
+We are going to test our new BC with the weirOverflow tutorial. First we have to copy the tutorial and locate us inside.
 ```bash
 run
 cp -r $FOAM_TUTORIALS/multiphase/interFoam/RAS/weirOverflow weirAlphaMixedTest
