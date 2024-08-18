@@ -100,7 +100,7 @@ The U outlet field must go like this
     {
         //type            zeroGradient;
         type            mixed;
-        refValue        uniform (1 0 0);
+        refValue        uniform (4 0 0);
         refGradient     uniform (0 0 0);
         valueFraction   uniform 0.5;
         value           uniform (0 0 0);
@@ -127,4 +127,12 @@ grep -A 12 "outlet" 30/U
 Visualize your results
 ```bash
 paraFoam &
+```
+With this approach, we can force a subcritic flow at the outlet, but we get an odd air flow which is not natural
+
+![alphaTest1](https://drive.google.com/file/d/1lv7BfO4t8RzGDnhxNrOXdMYVHojfp-od/view?usp=sharing)
+
+Clean the case, make your own adjustments and play again
+```bash
+rm -r [1-9]*; rm -r log.interFoam
 ```
