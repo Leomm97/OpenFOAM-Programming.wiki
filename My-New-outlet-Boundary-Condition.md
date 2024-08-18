@@ -140,6 +140,7 @@ The U outlet field must go like this
     {
         //type            zeroGradient;
         type            alphaMixedVelocity;
+        alpha           alpha.water;
         refValue        uniform (4 0 0);
         refGradient     uniform (0 0 0);
         valueFraction   uniform 0.5;
@@ -311,6 +312,7 @@ use *wmake* again to compile succesfully our BC. At this point, the new variable
         valueFraction   uniform 0.5;
         flowCurve       3(0 20 75);
         UCurve          3(0 3.0 5.0);
+        alpha             alpha.water;
         //value           uniform (0 0 0);
     }
 ```
