@@ -98,6 +98,22 @@ We can hide the part of the function with /* at the begining and */ at the end
 
     operator==(n*avgU*alphap);*/
 ```
+Make sure the write() function does write all the fields
+```cpp
+void Foam::alphaMixedVelocityFvPatchVectorField::write
+(
+    Ostream& os
+) const
+{
+    fvPatchField<vector>::write(os);
+    //writeEntry(os, flowRate_());
+    writeEntry(os, "alpha", alphaName_);
+    writeEntry(os, "refValue", refValue());
+    writeEntry(os, "refGradient", refGrad());
+    writeEntry(os, "valueFraction", valueFraction());
+    writeEntry(os, "value", *this);
+}
+```
 Compile the boundary condition
 ```bash
 wmake
@@ -123,7 +139,7 @@ The U outlet field must go like this
     outlet
     {
         //type            zeroGradient;
-        type            mixed;
+        type            alphaMixedVelocity;
         refValue        uniform (4 0 0);
         refGradient     uniform (0 0 0);
         valueFraction   uniform 0.5;
@@ -206,9 +222,25 @@ Foam::alphaMixedVelocityFvPatchVectorField
     UDir_(dict.lookupOrDefault<vector>("UDirection",vector::zero)),
     maxVFraction_(dict.lookupOrDefault<scalar>("maxVFraction",1.0))
 {
-    if(UDir_ == vector::zero) {
-         //get patch normal vector
+   //Make sure value is readed
+    if (dict.found("value"))
+    {
+        fvPatchVectorField::operator=
+        (
+            vectorField("value", dict, p.size())
+        );
     }
+    else
+    {
+        fvPatchVectorField::operator=(this->patchInternalField());
+    }
+    //is vector direction of the velocity outlet is not provided, take the average normal to the patch
+    if(UDir_ == vector::zero) {
+         UDir_= gSum(patch().Sf())/gSum(patch().magSf());
+    } else {
+         UDir_=UDir_/mag(UDir_);
+    }
+    //The flow-velocity curve must have one non negative pair of values
     if(flowCurve_.size() != UCurve_.size()) {
 		//WarningIn
 		error err_("alphaMixedVelocity: Sizes do not match\n");
@@ -222,6 +254,10 @@ Foam::alphaMixedVelocityFvPatchVectorField
 		err_<< "Size uProfile = " << UCurve_.size();
 		err_.exit();
 	}
+    if(min(UCurve_)<0 || min(flowCurve_)<0) {
+        error err_("alphaMixedVelocity: algorith does not support negative flow or velocity that implies backflow\n");
+        err_.exit();
+    }
 }
 ```
 Then, the arrangement of the other constructors is pretty straightforward, for example:
@@ -244,12 +280,32 @@ Foam::alphaMixedVelocityFvPatchVectorField
     maxVFraction_(ptf.maxVFraction_)
 {}
 ```
+Make sure the write() function implements the new variables
+```cpp
+void Foam::alphaMixedVelocityFvPatchVectorField::write
+(
+    Ostream& os
+) const
+{
+    fvPatchField<vector>::write(os);
+    //writeEntry(os, flowRate_());
+    writeEntry(os, "alpha", alphaName_);
+    writeEntry(os, "refValue", refValue());
+    writeEntry(os, "refGradient", refGrad());
+    writeEntry(os, "valueFraction", valueFraction());
+    writeEntry(os, "value", *this);
+    writeEntry(os, "flowCurve", flowCurve_);
+    writeEntry(os, "UCurve", UCurve_);
+    writeEntry(os, "UDirection", UDir_);
+    writeEntry(os, "maxVFraction", maxVFraction_);
+}
+```
 use *wmake* again to compile succesfully our BC. At this point, the new variables has no function at all, it is a good idea to test again if it still working. Clean the case, and edit the U/outlet with the new variables
 ```cpp
     outlet
     {
         //type            zeroGradient;
-        type            mixed;
+        type            alphaMixedVelocity;
         refValue        uniform (4 0 0);
         refGradient     uniform (0 0 0);
         valueFraction   uniform 0.5;
@@ -261,4 +317,68 @@ use *wmake* again to compile succesfully our BC. At this point, the new variable
 Then you should good to test the case again. The results remain the same yet.
 
 ## Implement the new boundary condition
-In the UpdateCoeffs() function, we previously commented most of the content
+In the UpdateCoeffs() function, we previously commented most of the content.
+Two functionalities will be implemented
+
+1. Flow-velocity curve
+
+The relation between flow and velocity can be obtained by the equations of Manning or Chezy, for channels.
+This curve will be readed as a list of flowCurve and UCurve
+<img src=https://github.com/Leomm97/OpenFOAM-Programming/blob/1883e665f28a42f10a1cbcd2ff208da13c8ac8c0/images/flowVelocityCurve.png alt="Flow-Velocity" width="500" />
+
+2. Gradient relaxation
+
+In the inherited mixed condition, the valueFraction of 0 means the dominance of the gradient value (if the gradient iz zero, it means "zeroGradient" condition). The valueFraction of 1 is equivalent to the fixedValue condition. For this implementation we have chosen to assing a value *reduction* of 10% for the air and 100% for the water. With the variable maxVFraction, we can control the global valueFraction of the field, which is going to be multiplied by the factor of value dominance *ureduction*
+
+<img src=https://github.com/Leomm97/OpenFOAM-Programming/blob/5f6f5891b7dd0cff58bfc49ec54e65f8d019519c/images/gradientRelaxation.png alt="Gradient-relaxation" width="500" />
+
+UpdateCoeffs() must be like this
+```cpp
+
+void Foam::alphaMixedVelocityFvPatchVectorField
+::updateCoeffs()
+if (updated())
+    {
+        return;
+    }
+    //Flow-velocity curve
+    const fvsPatchField<scalar>& aphip =
+		patch().lookupPatchField<surfaceScalarField, scalar>("alphaPhi0.water");
+    scalar actualFlow = gSum(aphip);
+    scalar actualU(0.0);
+
+    label nc = flowCurve_.size()-1;
+    bool insideCurve(false);
+		label j;
+		for(j=1;j<=nc;j++) {
+            if(actualFlow < flowCurve_[j] && actualFlow > flowCurve_[j-1]) 
+			{
+			actualU = UCurve_[j-1]+
+					(UCurve_[j]-UCurve_[j-1])/(flowCurve_[j]-flowCurve_[j-1])*
+					(actualFlow - flowCurve_[j-1]);
+			insideCurve = true;
+			}
+		}
+    if(!insideCurve) actualU = UCurve_[nc];
+    Info << "alphaMixed --> Flow" << actualFlow << " and U " << actualU << endl;
+
+    //gradient relaxation
+
+    scalarField alphap =
+        patch().lookupPatchField<volScalarField, scalar>(alphaName_);
+
+    alphap = max(alphap, scalar(0));
+    alphap = min(alphap, scalar(1));
+
+    scalarField ureduction = 0.9*alphap + scalar(0.1);
+
+    this->refValue() = vectorField(patch().size(),actualU*UDir_)*ureduction;
+
+    this->valueFraction() = maxVFraction_*ureduction;
+    mixedFvPatchField<vector>::updateCoeffs();
+```
+Then you should good to test the case again. The results should be different now. The velocity of the air phase near the water is more softly attached to that velocity.
+
+<img src=https://github.com/Leomm97/OpenFOAM-Programming/blob/f6ca1f2a61d0322814e63d4f9b56fae6b46d6cc4/images/weirAlphaMixed2.png alt="Gradient-relaxation" width="800" />
+
+This is the end!
