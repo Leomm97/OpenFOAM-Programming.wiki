@@ -136,3 +136,4 @@ Clean the case, make your own adjustments and play again
 ```bash
 rm -r [1-9]*; rm -r log.interFoam
 ```
+## Configure a flow-velocity curve
