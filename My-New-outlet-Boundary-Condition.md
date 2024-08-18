@@ -130,7 +130,7 @@ paraFoam &
 ```
 With this approach, we can force a subcritic flow at the outlet, but we get an odd air flow which is not natural
 
-![alphaTest1](https://drive.google.com/file/d/1lv7BfO4t8RzGDnhxNrOXdMYVHojfp-od/view?usp=sharing)
+<img src=https://github.com/Leomm97/OpenFOAM-Programming/blob/050aba50c6cef265287ab2535f2ab1b8f0ef6b1e/images/weirAlphaMixed1.png alt="Description" width="800" />
 
 Clean the case, make your own adjustments and play again
 ```bash
