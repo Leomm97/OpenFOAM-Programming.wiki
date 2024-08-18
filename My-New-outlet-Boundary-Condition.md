@@ -51,11 +51,36 @@ sed -i 's/variableHeightFlowRateInlet/alphaMixed/g' alphaMixedVelocityFvPatchVec
 ```bash
 sed -i 's/fixedValue/mixed/g' alphaMixedVelocityFvPatchVectorField.*
 ```
-Hide the functionality that we don't need now in UpdateCoeffs()
+Comment the flowRate_ variable that we do not need.
+```bash
+nano alphaMixedVelocityFvPatchVectorField.H
+```
+```cpp
+    // Private Data
+
+        //- Inlet integral flow rate
+        //autoPtr<Function1<scalar>> flowRate_;
+```
+Comment the flowRate_ implementation that we do not need in all the constructors
 ```bash
 nano alphaMixedVelocityFvPatchVectorField.C
 ```
-We can hide the part of the function with /* */
+```cpp
+Foam::alphaMixedVelocityFvPatchVectorField
+::alphaMixedVelocityFvPatchVectorField
+(
+    const fvPatch& p,
+    const DimensionedField<vector, volMesh>& iF
+)
+:
+    mixedFvPatchField<vector>(p, iF),
+    //flowRate_(),
+    alphaName_("none")
+{
+}
+```
+Hide the functionality that we don't need now in UpdateCoeffs()
+We can hide the part of the function with /* at the begining and */ at the end
 ```cpp
     /*scalarField alphap =
         patch().lookupPatchField<volScalarField, scalar>(alphaName_);
@@ -73,8 +98,7 @@ We can hide the part of the function with /* */
 
     operator==(n*avgU*alphap);*/
 ```
-
-##Compiling our boundary condition
+Compile the boundary condition
 ```bash
 wmake
 ```
@@ -136,4 +160,105 @@ Clean the case, make your own adjustments and play again
 ```bash
 rm -r [1-9]*; rm -r log.interFoam
 ```
-## Configure a flow-velocity curve
+## Include new variables in the new boundary condition
+Create the variables that we need. We will need a relation between the flow and the velocity.
+Create also a variable to set the maximum value of valueFraction (a value between 0 and 1).
+We declare the variables in the alphaMixedVelocityFvPatchVectorField.H file
+```cpp
+class alphaMixedVelocityFvPatchVectorField
+:
+    public mixedFvPatchVectorField
+{
+    // Private Data
+
+        //- Inlet integral flow rate
+        //autoPtr<Function1<scalar>> flowRate_;
+
+        //- Name of the phase-fraction field
+        word alphaName_;
+
+        // - ScalarList profile
+        scalarList flowCurve_;
+        scalarList UCurve_;
+        vector UDir_;
+        scalar maxVFraction_;
+
+public:
+//(...)
+```
+Then we have to implement these variables in the constructors, in the alphaMixedVelocityFvPatchVectorField.C file.
+The constructor in charge of reading from dictionary should look like this
+
+```cpp
+Foam::alphaMixedVelocityFvPatchVectorField
+::alphaMixedVelocityFvPatchVectorField
+(
+    const fvPatch& p,
+    const DimensionedField<vector, volMesh>& iF,
+    const dictionary& dict
+)
+:
+    mixedFvPatchField<vector>(p, iF, dict),
+    //flowRate_(Function1<scalar>::New("flowRate", dict)),
+    alphaName_(dict.lookup("alpha")),
+    flowCurve_(dict.lookup("flowCurve")),
+    UCurve_(dict.lookup("UCurve")),
+    UDir_(dict.lookupOrDefault<vector>("UDirection",vector::zero)),
+    maxVFraction_(dict.lookupOrDefault<scalar>("maxVFraction",1.0))
+{
+    if(UDir_ == vector::zero) {
+         //get patch normal vector
+    }
+    if(flowCurve_.size() != UCurve_.size()) {
+		//WarningIn
+		error err_("alphaMixedVelocity: Sizes do not match\n");
+		err_<< "Size flowCurve= " << flowCurve_.size() << " does not match with "
+		<< "Size UCurve = " << UCurve_.size();
+		err_.exit();
+	}
+	if(UCurve_.size() == 0) {
+		//WarningIn
+		error err_("alphaMixedVelocity: Size should be nonzero\n");
+		err_<< "Size uProfile = " << UCurve_.size();
+		err_.exit();
+	}
+}
+```
+Then, the arrangement of the other constructors is pretty straightforward, for example:
+```cpp
+Foam::alphaMixedVelocityFvPatchVectorField
+::alphaMixedVelocityFvPatchVectorField
+(
+    const alphaMixedVelocityFvPatchVectorField& ptf,
+    const fvPatch& p,
+    const DimensionedField<vector, volMesh>& iF,
+    const fvPatchFieldMapper& mapper
+)
+:
+    mixedFvPatchField<vector>(ptf, p, iF, mapper),
+    //flowRate_(ptf.flowRate_, false),
+    alphaName_(ptf.alphaName_),
+    flowCurve_(ptf.flowCurve_),
+    UCurve_(ptf.UCurve_),
+    UDir_(ptf.UDir_),
+    maxVFraction_(ptf.maxVFraction_)
+{}
+```
+use *wmake* again to compile succesfully our BC. At this point, the new variables has no function at all, it is a good idea to test again if it still working. Clean the case, and edit the U/outlet with the new variables
+```cpp
+    outlet
+    {
+        //type            zeroGradient;
+        type            mixed;
+        refValue        uniform (4 0 0);
+        refGradient     uniform (0 0 0);
+        valueFraction   uniform 0.5;
+        flowCurve       3(0 20 75);
+        UCurve          3(0 3.0 5.0);
+        //value           uniform (0 0 0);
+    }
+```
+Then you should good to test the case again. The results remain the same yet.
+
+## Implement the new boundary condition
+In the UpdateCoeffs() function, we previously commented most of the content
