@@ -323,7 +323,8 @@ Two functionalities will be implemented
 1. Flow-velocity curve
 
 The relation between flow and velocity can be obtained by the equations of Manning or Chezy, for channels.
-This curve will be readed as a list of flowCurve and UCurve
+This curve will be readed as a list of *flowCurve* and *UCurve*
+
 <img src=https://github.com/Leomm97/OpenFOAM-Programming/blob/1883e665f28a42f10a1cbcd2ff208da13c8ac8c0/images/flowVelocityCurve.png alt="Flow-Velocity" width="500" />
 
 2. Gradient relaxation
